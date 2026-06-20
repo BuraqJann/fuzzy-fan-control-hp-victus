@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HP Victus — Bulanık Sugeno Fan Kontrol</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div>
+        <h1>HP Victus R1028NT — Bulanık Sugeno Fan Kontrol</h1>
+        <p class="subtitle">Tip-0 Sugeno · 48 kural · Toplamsal Şiddet matrisi · MIN T-norm</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-info" class="btn-ghost" title="Sistem mimarisi ve kural tabanı (i)">ℹ Bilgi</button>
+      <button id="btn-reset" class="btn-warn" title="Üyelik fonksiyonlarını orijinal değerlere döndür (R)">↻ Sıfırla</button>
+    </div>
+  </header>
+
+  <main class="layout">
+
+    <!-- SOL PANEL: Kontroller -->
+    <section class="panel left-panel">
+
+      <div class="card">
+        <h2>Anlık Girişler</h2>
+
+        <div class="input-row">
+          <label>CPU Sıcaklığı</label>
+          <div class="input-group">
+            <input type="range" id="cpu-slider" min="30" max="100" value="56" />
+            <input type="number" id="cpu-num" min="30" max="100" value="56" />
+            <span class="unit">°C</span>
+          </div>
+        </div>
+
+        <div class="input-row">
+          <label>GPU Sıcaklığı</label>
+          <div class="input-group">
+            <input type="range" id="gpu-slider" min="30" max="90" value="59" />
+            <input type="number" id="gpu-num" min="30" max="90" value="59" />
+            <span class="unit">°C</span>
+          </div>
+        </div>
+
+        <div class="input-row">
+          <label>CPU Kullanımı (Yük)</label>
+          <div class="input-group">
+            <input type="range" id="load-slider" min="0" max="100" value="23" />
+            <input type="number" id="load-num" min="0" max="100" value="23" />
+            <span class="unit">%</span>
+          </div>
+        </div>
+
+        <div class="input-row">
+          <label>Güç Modu</label>
+          <div class="mode-buttons">
+            <button class="mode-btn" data-mode="Eco">Eco</button>
+            <button class="mode-btn active" data-mode="Balanced">Balanced</button>
+            <button class="mode-btn" data-mode="Performance">Performance</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card rpm-card">
+        <h2>Donanıma İletilen Hız</h2>
+        <div class="rpm-display">
+          <span id="rpm-final">3400</span>
+          <span class="rpm-unit">RPM</span>
+        </div>
+        <div class="rpm-meta">
+          <div><span class="meta-label">Saf ortalama:</span> <span id="rpm-raw">—</span></div>
+          <div><span class="meta-label">Yuvarlanmış:</span> <span id="rpm-rounded">—</span></div>
+          <div><span class="meta-label">Aktif kural:</span> <span id="rule-count">—</span></div>
+        </div>
+        <div id="clamp-msg" class="clamp-msg"></div>
+      </div>
+
+      <div class="card">
+        <h2>Test Senaryoları</h2>
+        <p class="hint">Klavyeden 1-5 ile de tetikleyebilirsin.</p>
+        <div id="scenario-buttons" class="scenario-list"></div>
+      </div>
+
+    </section>
+
+    <!-- ORTA: Üyelik fonksiyonları + Kural diyagramı -->
+    <section class="panel center-panel">
+
+      <div class="card">
+        <h2>Üyelik Fonksiyonları
+          <span class="hint-inline">— Köşeleri (•) sürükleyerek değiştirebilirsin</span>
+        </h2>
+        <div id="mf-cpu" class="plot-mf"></div>
+        <div id="mf-gpu" class="plot-mf"></div>
+        <div id="mf-load" class="plot-mf"></div>
+      </div>
+
+    </section>
+
+    <!-- SAĞ: Sugeno output + 3D yüzey -->
+    <section class="panel right-panel">
+
+      <div class="card">
+        <h2>Aktif Kurallar (Sugeno Çıkış Diyagramı)</h2>
+        <div id="rules-plot" class="plot-rules"></div>
+      </div>
+
+      <div class="card">
+        <h2>3B Karar Yüzeyi
+          <span class="hint-inline">— Yük: <span id="surface-load-label">23</span>%, Mod: <span id="surface-mode-label">Balanced</span></span>
+        </h2>
+        <div id="surface-plot" class="plot-surface"></div>
+      </div>
+
+    </section>
+
+    <!-- ALT BÖLÜM: Senaryo Karşılaştırma + Parametre Analizi -->
+    <section class="panel bottom-panel">
+      <div class="bottom-grid">
+
+        <div class="card">
+          <h2>Test Senaryoları Karşılaştırma
+            <span class="hint-inline">— 5 senaryonun aynı eksende RPM çıktısı</span>
+          </h2>
+          <div id="scenarios-compare-plot" class="plot-bottom"></div>
+        </div>
+
+        <div class="card">
+          <h2>Parametre Analizi (Hassasiyet)
+            <span class="hint-inline">— Bir MF köşesini süpürerek RPM tepkisini ölç</span>
+          </h2>
+          <div class="param-controls">
+            <label for="param-select">İncelenecek parametre:</label>
+            <select id="param-select"></select>
+          </div>
+          <div id="param-analysis-plot" class="plot-bottom"></div>
+          <p class="param-hint">
+            Sabit girdiler: anlık CPU/GPU/Yük/Mod değerleri.
+            Sürüklenebilir köşelerden farklı olarak burada parametre evrensel kümede süpürülür ve etkisi statik bir grafikte raporlanır.
+          </p>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BİLGİ MODALI -->
+  <div id="info-modal" class="modal-overlay hidden">
+    <div class="modal">
+      <button class="modal-close" id="modal-close">×</button>
+      <h2>Sistem Mimarisi</h2>
+      <pre class="ascii-diagram">
+   ┌───────────────────┐    ┌──────────────────┐    ┌──────────────────┐    ┌────────────────┐
+   │  Crisp Girişler   │───▶│ Bulanıklaştırma  │───▶│ Çıkarım Motoru   │───▶│ Sugeno Ağırlık │
+   │ (CPU, GPU, Yük)   │    │ (trimf / trapmf) │    │ (MIN T-norm,     │    │ Ortalama       │
+   │                   │    │ 11 üyelik kümesi │    │  48 kural)       │    │ + Snap-to-100  │
+   └───────────────────┘    └──────────────────┘    └──────────────────┘    └────────┬───────┘
+                                                                                     │
+                                                                            ┌────────▼───────┐
+                                                                            │  Power Mode    │
+                                                                            │  Clamping      │
+                                                                            │  (Eco/Perf.)   │
+                                                                            └────────┬───────┘
+                                                                                     ▼
+                                                                              Final RPM (2300-5800)
+      </pre>
+
+      <h2>Kural Tabanı Özeti (48 Kural)</h2>
+      <p>Toplamsal Şiddet ağırlıkları:</p>
+      <table class="weight-table">
+        <tr><th>Değişken</th><th>Etiket</th><th>Ağırlık</th></tr>
+        <tr><td rowspan="4">CPU</td><td>Serin</td><td>0</td></tr>
+        <tr><td>Normal</td><td>8</td></tr>
+        <tr><td>Sıcak</td><td>16</td></tr>
+        <tr><td>Kritik</td><td>24</td></tr>
+        <tr><td rowspan="4">GPU</td><td>Serin</td><td>0</td></tr>
+        <tr><td>Normal</td><td>3</td></tr>
+        <tr><td>Sıcak</td><td>6</td></tr>
+        <tr><td>Kritik</td><td>9</td></tr>
+        <tr><td rowspan="3">Yük</td><td>Boşta</td><td>0</td></tr>
+        <tr><td>Orta</td><td>1</td></tr>
+        <tr><td>Ağır</td><td>2</td></tr>
+      </table>
+      <p class="hint">
+        Her kuralın sabit çıkışı: <code>z = 2300 + (cpu_w + gpu_w + load_w) × 100 RPM</code>.
+        Örn: CPU Kritik (24) + GPU Kritik (9) + Yük Ağır (2) → 2300 + 35×100 = 5800 RPM (K48).
+      </p>
+
+      <h2>Çelişen Kural Örneği</h2>
+      <p>
+        CPU=78°C, GPU=66°C, Yük=%55 girdisinde aynı anda hem
+        <em>"CPU Sıcak ∧ GPU Normal ∧ Yük Orta → 4300 RPM"</em> (K29) hem de
+        <em>"CPU Sıcak ∧ GPU Sıcak ∧ Yük Orta → 4600 RPM"</em> (K32) ateşlenir.
+        Sugeno bunları çelişki olarak değil, ağırlıklı katkı olarak işler:
+        Bulanık üyelik dereceleri (w) ile ortalanarak ara değer (~4400) elde edilir.
+        Bu, klasik kural çakışmasının matematiksel çözümüdür.
+      </p>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

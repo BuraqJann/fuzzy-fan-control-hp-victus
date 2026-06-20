@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+venv/
+.venv/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editör / araç
+.claude/
+.vscode/
+.idea/
+
+# Bu repo portföy amaçlıdır — rapor, sunum ve teslim dosyaları hariç tutulur
+Rapor*.md
+Rapor*.pdf
+Rapor*.docx
+Sunum*.pptx
+Link.*
+make_pdf.py
+make_docx.py
+make_pptx.py
+*.zip
